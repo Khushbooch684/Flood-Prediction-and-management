@@ -1,29 +1,65 @@
-# Flood Risk Prediction Application
+# 🌊 Floodguard: AI-Powered Risk Mapping System for Flood Management in India
 
-An interactive web application for predicting flood risk based on environmental and geographical factors.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![React](https://img.shields.io/badge/React-18.0+-61DAFB.svg)](https://reactjs.org/)
+[![Flask](https://img.shields.io/badge/Flask-2.0+-000000.svg)](https://flask.palletsprojects.com/)
 
-## Features
+## 🎯 Overview
 
-- Interactive map showing flood risk areas
-- Real-time flood risk prediction based on user input
-- Detailed risk assessment with factor analysis
-- Modern, responsive UI built with React and Material-UI
+Floodguard is a comprehensive AI-powered flood risk mapping and prediction system specifically designed for flood management in India. The application combines machine learning algorithms, real-time weather data, and interactive visualization to provide accurate flood risk assessments and early warning systems.
 
-## Project Structure
+## ✨ Key Features
 
-- `app.py`: Flask backend API
-- `frontend/`: React frontend application
-- `flood_model.pkl`: Pre-trained machine learning model
-- `scaler.pkl`: Feature scaler for the model
-- `label_encoders.pkl`: Label encoders for categorical features
-- `flood_risk_dataset_india.csv`: Dataset with flood risk information
+### 🤖 **AI-Powered Predictions**
+- Advanced machine learning models for flood risk assessment
+- Real-time weather data integration
+- Historical flood data analysis for Indian regions
+- Predictive analytics with high accuracy
 
-## Setup Instructions
+### 🗺️ **Interactive Mapping**
+- Dynamic flood risk visualization using Leaflet maps
+- Real-time risk level indicators
+- Geographic data overlay for better insights
+- Mobile-responsive map interface
+
+### 📊 **Comprehensive Dashboard**
+- Professional Material-UI interface
+- Real-time weather forecasts
+- Risk timeline visualization
+- Community reporting system
+
+### 🌍 **India-Specific Features**
+- Optimized for Indian geographical conditions
+- Historical flood data from Indian regions
+- Weather patterns specific to Indian climate
+- City-wise flood risk assessments
+
+## 🛠️ Technology Stack
+
+### **Frontend**
+- **React 18** - Modern UI framework
+- **Material-UI (MUI)** - Professional component library
+- **Leaflet** - Interactive mapping
+- **Chart.js** - Data visualization
+- **Axios** - API communication
+
+### **Backend**
+- **Flask** - Python web framework
+- **scikit-learn** - Machine learning
+- **pandas** - Data processing
+- **NumPy** - Numerical computations
+
+### **Additional Tools**
+- **Java Backend** - Additional processing capabilities
+- **Weather APIs** - Real-time weather data
+- **Responsive Design** - Mobile-first approach
+
+## 🚀 Quick Start
 
 ### Prerequisites
-
 - Python 3.8+
-- Node.js 14+
+- Node.js 16+
 - npm or yarn
 
 ### Backend Setup
