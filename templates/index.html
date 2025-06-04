@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Flood Risk Mapping</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+      }
+      #map {
+        height: 500px;
+        margin-top: 20px;
+      }
+      label {
+        display: block;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🌊 Flood Prediction and Map</h1>
+
+    <form method="POST">
+      <label
+        >Rainfall (mm):
+        <input type="number" name="rainfall" value="150" required
+      /></label>
+      <label
+        >Temperature (°C):
+        <input type="number" name="temperature" value="30" required
+      /></label>
+      <label
+        >Humidity (%): <input type="number" name="humidity" value="85" required
+      /></label>
+      <label
+        >River Discharge (m³/s):
+        <input type="number" name="discharge" value="800" required
+      /></label>
+      <label
+        >Water Level (m):
+        <input type="number" name="water_level" step="0.1" value="6.5" required
+      /></label>
+      <label
+        >Elevation (m):
+        <input type="number" name="elevation" value="150" required
+      /></label>
+
+      <label
+        >Land Cover:
+        <select name="land_cover">
+          {% for option in land_cover %}
+          <option value="{{ option }}">{{ option }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label
+        >Soil Type:
+        <select name="soil_type">
+          {% for option in soil_type %}
+          <option value="{{ option }}">{{ option }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label
+        >Population Density:
+        <input type="number" name="population_density" value="1200" required
+      /></label>
+      <label
+        >Infrastructure Present:
+        <select name="infrastructure">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </label>
+      <label
+        >Historical Floods:
+        <select name="historical_floods">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </label>
+
+      <button type="submit">Predict Flood Risk</button>
+    </form>
+
+    <h2>🗺️ Flood Risk Map</h2>
+    <div id="map"></div>
+
+    <script>
+      const map = L.map('map').setView([22.0, 80.0], 5);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+      }).addTo(map);
+
+      const data = {{ map_data | tojson }};
+      data.forEach(point => {
+          const marker = L.circleMarker([point.Latitude, point.Longitude], {
+              color: point.color,
+              radius: 5,
+              fillOpacity: 0.8
+          }).addTo(map);
+          marker.bindPopup(`
+              <b>Flood Prediction:</b> ${point.Flood_Prediction}<br>
+              <b>Rainfall (mm):</b> ${point["Rainfall (mm)"]}<br>
+              <b>Elevation (m):</b> ${point["Elevation (m)"]}
+          `);
+      });
+    </script>
+  </body>
+</html>

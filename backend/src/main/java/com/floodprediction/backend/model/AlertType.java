@@ -1,0 +1,15 @@
+package com.floodprediction.backend.model;
+
+public enum AlertType {
+    FLOODING,
+    WATER_LEVEL_RISE,
+    HEAVY_RAINFALL,
+    INFRASTRUCTURE_DAMAGE,
+    ROAD_CLOSURE,
+    EVACUATION_NEEDED,
+    RESCUE_NEEDED,
+    SHELTER_AVAILABLE,
+    SUPPLIES_NEEDED,
+    SUPPLIES_AVAILABLE,
+    OTHER
+}

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Prediction Result</title>
+  </head>
+  <body>
+    <h2>Prediction Result</h2>
+    {% if prediction == 0 %}
+    <p style="color: green">✅ No Flood Expected</p>
+    {% else %}
+    <p style="color: red">⚠️ Flood Likely</p>
+    {% endif %}
+    <a href="/">← Back to Home</a>
+  </body>
+</html>
