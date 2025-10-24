@@ -6,22 +6,17 @@ import {
   Popup,
   useMap,
   LayerGroup,
-  ZoomControl,
-  Rectangle,
-  Marker,
-  Polygon
+  Marker
 } from 'react-leaflet';
-import L from 'leaflet';
+import L from '../utils/leafletConfig';
+import 'leaflet-routing-machine';
 import './FloodMap.css'; // Import custom CSS for map
 import {
   Box,
   Typography,
   Skeleton,
   Paper,
-  Chip,
   Divider,
-  Card,
-  CardContent,
   Grid,
   useTheme,
   Button,
@@ -46,8 +41,6 @@ import ThunderstormIcon from '@mui/icons-material/Thunderstorm';
 import InfoIcon from '@mui/icons-material/Info';
 import SatelliteIcon from '@mui/icons-material/Satellite';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
-import MapIcon from '@mui/icons-material/Map';
-import LayersIcon from '@mui/icons-material/Layers';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
@@ -57,6 +50,9 @@ import CloseIcon from '@mui/icons-material/Close';
 import WarningIcon from '@mui/icons-material/Warning';
 import EngineeringIcon from '@mui/icons-material/Engineering';
 import HomeIcon from '@mui/icons-material/Home';
+import RouteIcon from '@mui/icons-material/Route';
+import ClearIcon from '@mui/icons-material/Clear';
+import DirectionsIcon from '@mui/icons-material/Directions';
 import { useSpring, animated } from 'react-spring';
 import axios from 'axios';
 
@@ -546,13 +542,285 @@ const MapControls = () => {
   );
 };
 
+// Path Finder component
+const PathFinder = ({ mapData, onPathUpdate }) => {
+  const map = useMap();
+  const theme = useTheme();
+  const [selectedPoints, setSelectedPoints] = useState({ start: null, end: null });
+  const [routingControl, setRoutingControl] = useState(null);
+  const [pathInfo, setPathInfo] = useState(null);
+  const [isActive, setIsActive] = useState(false);
+
+  // Calculate distance between two points
+  const calculateDistance = (lat1, lng1, lat2, lng2) => {
+    const R = 6371; // Earth's radius in kilometers
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLng/2) * Math.sin(dLng/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
+
+  // Handle map click for point selection
+  const handleMapClick = useCallback((e) => {
+    if (!isActive) return;
+
+    const { lat, lng } = e.latlng;
+    
+    // Find the nearest data point
+    let nearestPoint = null;
+    let minDistance = Infinity;
+
+    if (mapData && mapData.length > 0) {
+      mapData.forEach(point => {
+        const distance = Math.sqrt(
+          Math.pow(point.Latitude - lat, 2) + 
+          Math.pow(point.Longitude - lng, 2)
+        );
+        if (distance < minDistance) {
+          minDistance = distance;
+          nearestPoint = point;
+        }
+      });
+    }
+
+    if (!nearestPoint) return;
+
+    // Select point based on risk level
+    if (!selectedPoints.start) {
+      setSelectedPoints({ start: nearestPoint, end: null });
+    } else if (!selectedPoints.end && nearestPoint !== selectedPoints.start) {
+      setSelectedPoints(prev => ({ ...prev, end: nearestPoint }));
+    }
+  }, [isActive, selectedPoints, mapData]);
+
+  // Create routing control
+  useEffect(() => {
+    if (selectedPoints.start && selectedPoints.end) {
+      // Remove existing routing control
+      if (routingControl) {
+        map.removeControl(routingControl);
+      }
+
+      // Create new routing control
+      const control = L.Routing.control({
+        waypoints: [
+          L.latLng(selectedPoints.start.Latitude, selectedPoints.start.Longitude),
+          L.latLng(selectedPoints.end.Latitude, selectedPoints.end.Longitude)
+        ],
+        routeWhileDragging: false,
+        addWaypoints: false,
+        createMarker: () => null, // We'll use our own markers
+        lineOptions: {
+          styles: [
+            {
+              color: '#3A86FF',
+              weight: 4,
+              opacity: 0.8
+            }
+          ]
+        }
+      }).addTo(map);
+
+      setRoutingControl(control);
+
+      // Calculate path information
+      const distance = calculateDistance(
+        selectedPoints.start.Latitude,
+        selectedPoints.start.Longitude,
+        selectedPoints.end.Latitude,
+        selectedPoints.end.Longitude
+      );
+
+      const estimatedTime = distance * 1.5; // Rough estimate: 1.5 minutes per km
+
+      setPathInfo({
+        distance: distance.toFixed(2),
+        time: estimatedTime.toFixed(1),
+        startRisk: selectedPoints.start.Flood_Prediction === 1 ? 'High Risk' : 'Low Risk',
+        endRisk: selectedPoints.end.Flood_Prediction === 1 ? 'High Risk' : 'Low Risk'
+      });
+
+      // Notify parent component
+      onPathUpdate({
+        start: selectedPoints.start,
+        end: selectedPoints.end,
+        distance,
+        time: estimatedTime
+      });
+    }
+  }, [selectedPoints, map, routingControl, onPathUpdate]);
+
+  // Clear path
+  const clearPath = () => {
+    if (routingControl) {
+      map.removeControl(routingControl);
+      setRoutingControl(null);
+    }
+    setSelectedPoints({ start: null, end: null });
+    setPathInfo(null);
+    onPathUpdate(null);
+  };
+
+  // Toggle path finder mode
+  const togglePathFinder = () => {
+    setIsActive(!isActive);
+    if (isActive) {
+      clearPath();
+    }
+  };
+
+  // Add click event listener to map
+  useEffect(() => {
+    if (isActive) {
+      map.on('click', handleMapClick);
+    } else {
+      map.off('click', handleMapClick);
+    }
+
+    return () => {
+      map.off('click', handleMapClick);
+    };
+  }, [isActive, handleMapClick, map]);
+
+  return (
+    <Box sx={{
+      position: 'absolute',
+      bottom: 20,
+      left: 10,
+      zIndex: 1000,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 1
+    }}>
+      {/* Path Finder Toggle Button */}
+      <Tooltip title={isActive ? "Exit Path Finder" : "Start Path Finder"} placement="right">
+        <IconButton
+          onClick={togglePathFinder}
+          sx={{
+            backgroundColor: isActive ? theme.palette.primary.main : 'rgba(255, 255, 255, 0.95)',
+            color: isActive ? 'white' : theme.palette.primary.main,
+            backdropFilter: 'blur(10px)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            transition: 'all 0.3s ease',
+            '&:hover': {
+              backgroundColor: isActive ? theme.palette.primary.dark : theme.palette.primary.main,
+              color: 'white',
+              transform: 'scale(1.1)'
+            }
+          }}
+        >
+          <RouteIcon />
+        </IconButton>
+      </Tooltip>
+
+      {/* Clear Path Button */}
+      {selectedPoints.start && (
+        <Tooltip title="Clear Path" placement="right">
+          <IconButton
+            onClick={clearPath}
+            sx={{
+              backgroundColor: 'rgba(255, 255, 255, 0.95)',
+              color: theme.palette.error.main,
+              backdropFilter: 'blur(10px)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                backgroundColor: theme.palette.error.main,
+                color: 'white',
+                transform: 'scale(1.1)'
+              }
+            }}
+          >
+            <ClearIcon />
+          </IconButton>
+        </Tooltip>
+      )}
+
+      {/* Path Information Panel */}
+      {pathInfo && (
+        <Paper
+          elevation={3}
+          sx={{
+            p: 2,
+            borderRadius: 2,
+            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            minWidth: 200,
+            maxWidth: 250
+          }}
+        >
+          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+            <DirectionsIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
+            Path Information
+          </Typography>
+          
+          <Box sx={{ mt: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              Distance: <strong>{pathInfo.distance} km</strong>
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Est. Time: <strong>{pathInfo.time} min</strong>
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              From: <strong>{pathInfo.startRisk}</strong>
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              To: <strong>{pathInfo.endRisk}</strong>
+            </Typography>
+          </Box>
+        </Paper>
+      )}
+
+      {/* Instructions */}
+      {isActive && !selectedPoints.start && (
+        <Paper
+          elevation={2}
+          sx={{
+            p: 1.5,
+            borderRadius: 2,
+            backgroundColor: 'rgba(58, 134, 255, 0.1)',
+            border: `1px solid ${theme.palette.primary.main}30`,
+            maxWidth: 200
+          }}
+        >
+          <Typography variant="caption" color="primary" fontWeight="medium">
+            Click on a high-risk area (red marker) to start
+          </Typography>
+        </Paper>
+      )}
+
+      {isActive && selectedPoints.start && !selectedPoints.end && (
+        <Paper
+          elevation={2}
+          sx={{
+            p: 1.5,
+            borderRadius: 2,
+            backgroundColor: 'rgba(6, 214, 160, 0.1)',
+            border: `1px solid ${theme.palette.success.main}30`,
+            maxWidth: 200
+          }}
+        >
+          <Typography variant="caption" color="success.main" fontWeight="medium">
+            Now click on a low-risk area (green marker) to complete the path
+          </Typography>
+        </Paper>
+      )}
+    </Box>
+  );
+};
+
 // Heat map overlay component for risk visualization
 const RiskHeatMap = ({ mapData }) => {
   const map = useMap();
-  const [heatMapVisible, setHeatMapVisible] = useState(true);
 
   useEffect(() => {
-    if (!mapData || mapData.length === 0 || !heatMapVisible) return;
+    if (!mapData || mapData.length === 0) return;
 
     // Create heat map zones based on risk density
     const highRiskPoints = mapData.filter(point => point.Flood_Prediction === 1);
@@ -565,7 +833,6 @@ const RiskHeatMap = ({ mapData }) => {
       if (processedPoints.has(index)) return;
 
       const zone = [point];
-      const zoneCenter = { lat: point.Latitude, lng: point.Longitude };
 
       // Find nearby points within 0.5 degrees
       highRiskPoints.forEach((otherPoint, otherIndex) => {
@@ -642,7 +909,7 @@ const RiskHeatMap = ({ mapData }) => {
         }
       });
     };
-  }, [map, mapData, heatMapVisible]);
+  }, [map, mapData]);
 
   return null;
 };
@@ -650,7 +917,6 @@ const RiskHeatMap = ({ mapData }) => {
 // Risk clusters component
 const RiskClusters = ({ mapData }) => {
   const map = useMap();
-  const theme = useTheme();
 
   // Group points by risk level and proximity
   useEffect(() => {
@@ -1085,6 +1351,7 @@ const FloodMap = ({ mapData }) => {
   const [showLocationInfo, setShowLocationInfo] = useState(false);
   const [mapStyle, setMapStyle] = useState('dark'); // 'dark', 'satellite', 'terrain'
   const [notification, setNotification] = useState({ open: false, message: '', severity: 'info' });
+  const [pathData, setPathData] = useState(null);
 
   useEffect(() => {
     if (mapData && mapData.length > 0) {
@@ -1155,6 +1422,11 @@ const FloodMap = ({ mapData }) => {
   // Handle map style change
   const handleMapStyleChange = (newStyle) => {
     setMapStyle(newStyle);
+  };
+
+  // Handle path updates from PathFinder
+  const handlePathUpdate = (path) => {
+    setPathData(path);
   };
 
   if (!mapData || mapData.length === 0) {
@@ -1509,6 +1781,9 @@ const FloodMap = ({ mapData }) => {
 
           {/* Add legend */}
           <MapLegend />
+
+          {/* Add Path Finder */}
+          <PathFinder mapData={mapData} onPathUpdate={handlePathUpdate} />
         </MapContainer>
 
         {/* Notification for search results */}
@@ -1742,6 +2017,72 @@ const FloodMap = ({ mapData }) => {
                 </Grid>
               </Grid>
             </Box>
+          </Paper>
+        </Box>
+      )}
+
+      {/* Path Information Display */}
+      {pathData && (
+        <Box sx={{ mt: 3, mb: 3 }}>
+          <Paper
+            elevation={3}
+            sx={{
+              p: 3,
+              borderRadius: 2,
+              background: `linear-gradient(135deg, ${theme.palette.primary.light}10 0%, ${theme.palette.primary.light}01 100%)`,
+              borderLeft: `4px solid ${theme.palette.primary.main}`
+            }}
+          >
+            <Typography variant="h6" gutterBottom fontWeight="medium" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <RouteIcon color="primary" />
+              Path Analysis
+            </Typography>
+            
+            <Grid container spacing={3}>
+              <Grid item xs={12} md={6}>
+                <Typography variant="subtitle2" gutterBottom fontWeight="bold">
+                  Route Information
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">Distance:</Typography>
+                    <Typography variant="body2" fontWeight="medium">{pathData.distance.toFixed(2)} km</Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">Estimated Time:</Typography>
+                    <Typography variant="body2" fontWeight="medium">{pathData.time.toFixed(1)} minutes</Typography>
+                  </Box>
+                </Box>
+              </Grid>
+              
+              <Grid item xs={12} md={6}>
+                <Typography variant="subtitle2" gutterBottom fontWeight="bold">
+                  Risk Assessment
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">From:</Typography>
+                    <Typography 
+                      variant="body2" 
+                      fontWeight="medium"
+                      color={pathData.start.Flood_Prediction === 1 ? 'error.main' : 'success.main'}
+                    >
+                      {pathData.start.Flood_Prediction === 1 ? 'High Risk Area' : 'Low Risk Area'}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">To:</Typography>
+                    <Typography 
+                      variant="body2" 
+                      fontWeight="medium"
+                      color={pathData.end.Flood_Prediction === 1 ? 'error.main' : 'success.main'}
+                    >
+                      {pathData.end.Flood_Prediction === 1 ? 'High Risk Area' : 'Low Risk Area'}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Grid>
+            </Grid>
           </Paper>
         </Box>
       )}

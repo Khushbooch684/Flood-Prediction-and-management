@@ -11,6 +11,11 @@ from datetime import datetime, timedelta
 import time
 import uuid
 
+# Import new modules
+from auth_routes import auth_bp
+from zones_routes import zones_bp
+from routes_routes import routes_bp
+
 # Ignore scikit-learn version warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -18,6 +23,11 @@ app = Flask(__name__,
             static_folder='./frontend/build/static',
             template_folder='./frontend/build')
 CORS(app)  # Enable CORS for all routes
+
+# Register blueprints
+app.register_blueprint(auth_bp)
+app.register_blueprint(zones_bp)
+app.register_blueprint(routes_bp)
 
 # Load encoders and dataset
 try:
@@ -30,7 +40,26 @@ except Exception as e:
     scaler = None
 
 # Load label encoders which we need for the UI
-label_encoders = joblib.load('label_encoders.pkl')
+try:
+    label_encoders = joblib.load('label_encoders.pkl')
+    print("✓ Label encoders loaded successfully")
+except Exception as e:
+    print(f"❌ Could not load label encoders: {e}")
+    print("Creating default label encoders...")
+    
+    # Create default label encoders
+    from sklearn.preprocessing import LabelEncoder
+    label_encoders = {
+        'Land Cover': LabelEncoder().fit(['Urban', 'Agricultural', 'Forest', 'Water', 'Barren']),
+        'Soil Type': LabelEncoder().fit(['Clay', 'Sandy', 'Loamy', 'Rocky', 'Peaty'])
+    }
+    
+    # Save the default encoders
+    try:
+        joblib.dump(label_encoders, 'label_encoders.pkl')
+        print("✓ Default label encoders created and saved")
+    except Exception as save_error:
+        print(f"⚠️  Could not save label encoders: {save_error}")
 
 # Simple prediction function that uses rainfall and elevation as key factors
 def simple_predict(X_df):
@@ -112,11 +141,46 @@ def simple_predict(X_df):
     return np.array(predictions), risk_factors
 
 # Read the dataset
-df = pd.read_csv("flood_risk_dataset_india.csv").dropna()
+try:
+    df = pd.read_csv("flood_risk_dataset_india.csv").dropna()
+    print("✓ Dataset loaded successfully")
+except FileNotFoundError:
+    print("❌ Dataset file not found. Creating sample data...")
+    # Create sample data
+    sample_data = {
+        'Latitude': [28.6139, 19.0760, 12.9716, 13.0827, 22.5726],
+        'Longitude': [77.2090, 72.8777, 77.5946, 80.2707, 88.3639],
+        'Rainfall (mm)': [150, 200, 100, 180, 120],
+        'Temperature (°C)': [25, 30, 28, 32, 27],
+        'Humidity (%)': [70, 80, 65, 75, 68],
+        'River Discharge (m³/s)': [500, 800, 300, 600, 400],
+        'Water Level (m)': [5, 7, 3, 6, 4],
+        'Elevation (m)': [200, 150, 300, 100, 250],
+        'Land Cover': ['Urban', 'Agricultural', 'Forest', 'Urban', 'Agricultural'],
+        'Soil Type': ['Clay', 'Sandy', 'Loamy', 'Clay', 'Sandy'],
+        'Population Density': [1000, 500, 200, 1500, 300],
+        'Infrastructure': [1, 0, 1, 1, 0],
+        'Historical Floods': [1, 1, 0, 1, 0],
+        'Flood Occurred': [1, 1, 0, 1, 0]
+    }
+    df = pd.DataFrame(sample_data)
+    df.to_csv("flood_risk_dataset_india.csv", index=False)
+    print("✓ Sample dataset created and saved")
 
-# Transform categorical features
+# Transform categorical features safely
 for col in ['Land Cover', 'Soil Type']:
-    df[col] = label_encoders[col].transform(df[col])
+    if col in df.columns and col in label_encoders:
+        try:
+            # Handle missing values by filling with the first available category
+            df[col] = df[col].fillna(label_encoders[col].classes_[0])
+            df[col] = label_encoders[col].transform(df[col])
+            print(f"✓ Transformed column '{col}'")
+        except Exception as e:
+            print(f"⚠️  Could not transform column '{col}': {e}")
+            # Create a simple numeric mapping if transformation fails
+            df[col] = pd.Categorical(df[col]).codes
+    else:
+        print(f"⚠️  Column '{col}' not found in dataset or encoders")
 
 # Prepare features
 X = df.drop(columns=['Flood Occurred', 'Latitude', 'Longitude'])

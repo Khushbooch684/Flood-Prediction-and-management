@@ -383,6 +383,82 @@
   will-change: transform;
 }
 
+/* ===== PATH FINDER STYLES ===== */
+.path-finder-button {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.path-finder-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.path-finder-active {
+  background: linear-gradient(135deg, #3A86FF, #06FFA5) !important;
+  color: white !important;
+  animation: path-finder-pulse 2s infinite;
+}
+
+@keyframes path-finder-pulse {
+  0%, 100% {
+    box-shadow: 0 4px 12px rgba(58, 134, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 8px 24px rgba(58, 134, 255, 0.6);
+  }
+}
+
+.path-info-panel {
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  animation: path-info-slide-in 0.3s ease-out;
+}
+
+@keyframes path-info-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.path-instruction {
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(58, 134, 255, 0.3);
+  animation: instruction-fade-in 0.5s ease-out;
+}
+
+@keyframes instruction-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Routing line styles */
+.leaflet-routing-container {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  backdrop-filter: blur(10px);
+}
+
+.leaflet-routing-alt {
+  max-height: 200px !important;
+  overflow-y: auto;
+}
+
 /* ===== DARK MODE COMPATIBILITY ===== */
 @media (prefers-color-scheme: dark) {
   .leaflet-popup-content-wrapper {
@@ -391,6 +467,17 @@
   }
 
   .enhanced-popup .leaflet-popup-content-wrapper {
+    background: rgba(20, 20, 20, 0.95) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .path-finder-button {
+    background: rgba(30, 30, 30, 0.95) !important;
+    color: white !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .path-info-panel {
     background: rgba(20, 20, 20, 0.95) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
   }

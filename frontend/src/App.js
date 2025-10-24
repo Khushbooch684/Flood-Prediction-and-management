@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { Container, Box, Paper, Typography, Grid, Alert, Chip } from '@mui/material';
@@ -12,6 +13,8 @@ import VoiceEmergencyAssistant from './components/VoiceEmergencyAssistant';
 import CommunityReports from './components/CommunityReports';
 import { SlideUp, ScaleIn } from './components/animations/AnimatedComponents';
 import LoadingAnimation from './components/animations/LoadingAnimation';
+import AdminLogin from './pages/AdminLogin';
+import AdminDashboard from './pages/AdminDashboardSimple';
 import axios from 'axios';
 import { neuromorphicStyles, getNeuromorphicPalette, getNeuromorphicShadow, getPressedEffect } from './theme/neuromorphicUtils';
 import './components/ResponsiveLayout.css';
@@ -609,7 +612,8 @@ const theme = createTheme({
   },
 });
 
-function App() {
+// Main App Component (for the public site)
+function MainApp() {
   const [mapData, setMapData] = useState([]);
   const [options, setOptions] = useState({ land_cover: [], soil_type: [] });
   const [prediction, setPrediction] = useState(null);
@@ -686,8 +690,7 @@ function App() {
   };
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <>
       <Header />
       <VoiceEmergencyAssistant />
 
@@ -1475,6 +1478,29 @@ function App() {
           </Grid>
         </Container>
       )}
+    </>
+  );
+}
+
+// Main App with Router
+function App() {
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Router>
+        <Routes>
+          <Route path="/" element={<MainApp />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route 
+            path="/admin/dashboard" 
+            element={
+              localStorage.getItem('token') && localStorage.getItem('role') === 'admin' 
+                ? <AdminDashboard /> 
+                : <Navigate to="/admin/login" replace />
+            } 
+          />
+        </Routes>
+      </Router>
     </ThemeProvider>
   );
 }
